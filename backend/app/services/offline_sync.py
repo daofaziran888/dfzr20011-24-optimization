@@ -6,6 +6,10 @@ from datetime import datetime, timezone
 from typing import Any
 
 from app.services.base import BaseModuleService
+from app.services.photo_transfer import (
+    STATE_ACKED,
+    photo_transfer_service,
+)
 from app.store import store
 
 
@@ -105,3 +109,21 @@ class OfflineSyncService(BaseModuleService):
         rows = store.rows(self.MODULE)
         confirmed = [r for r in rows if r.get("status") == "已确认"]
         return sorted(confirmed, key=lambda r: r.get("创建时间", ""), reverse=True)[:limit]
+
+    def reconcile_photo_tickets(self, tickets: list[str]) -> dict[str, Any]:
+        """离线同步消费影像续传凭据：返回每张待办影像的权威状态。
+
+        - 凭据状态由后台续传进度决定，客户端据此对齐而不是自行假设；
+        - 只有 acked（回执已确认）的凭据才允许从下一次离线清单的待传中移除；
+        - init/uploading 仍为待传，awaiting_ack 为待核验，均保留在待办中。
+        """
+        normalized = [str(t).strip() for t in tickets if str(t).strip()]
+        status = photo_transfer_service.pending_tickets(normalized)
+        states = status["states"]
+        acked = status["acked_tickets"]
+        return {
+            "states": states,
+            "acked_tickets": acked,
+            "remove_from_pending": acked,
+            "keep_pending": [t for t in normalized if states.get(t) != STATE_ACKED],
+        }

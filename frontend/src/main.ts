@@ -4,6 +4,7 @@ import App from './App.vue'
 import router from './router'
 import './styles/global.css'
 import { setupAutoSync } from './utils/offline-queue'
+import { setupPhotoTransferAutoSync } from './utils/photo-transfer'
 
 const app = createApp(App)
 app.use(router)
@@ -18,3 +19,5 @@ if ('serviceWorker' in navigator) {
 
 // 启动离线自动同步
 setupAutoSync()
+// 启动现场影像续传自动恢复（复网/回到前台/刷新后按凭据对账并续传原拍摄件）
+setupPhotoTransferAutoSync()

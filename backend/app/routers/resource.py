@@ -23,6 +23,9 @@ from app.services.report import ReportService
 
 router = APIRouter(prefix="/api", tags=["业务资源"])
 
+# 固定路径资源，不能被 /{module} 动态路由抢先匹配
+RESERVED_MODULES = {"photo-transfers", "offline", "cross", "health", "overview"}
+
 
 def require_service(module: str):
     service = service_for(module)
@@ -40,6 +43,8 @@ def list_entries(
     page: int = Query(default=1, ge=1),
     size: int = Query(default=20, ge=1, le=200),
 ) -> PageResult[dict]:
+    if module in RESERVED_MODULES:
+        raise HTTPException(status_code=404, detail=f"路径 /api/{module} 不是业务模块资源")
     service = require_service(module)
     filters = {
         key: value.strip()
@@ -58,6 +63,8 @@ def export_entries(
     keyword: str | None = Query(default=None),
     status: str | None = Query(default=None),
 ) -> StreamingResponse:
+    if module in RESERVED_MODULES:
+        raise HTTPException(status_code=404, detail=f"路径 /api/{module} 不是业务模块资源")
     service = require_service(module)
     filters = {
         key: value.strip()
@@ -94,6 +101,8 @@ def get_entry(module: str, entry_id: int) -> dict[str, Any]:
 
 @router.post("/{module}", response_model=ActionResult)
 def create_entry(module: str, payload: EntryPayload) -> ActionResult:
+    if module in RESERVED_MODULES:
+        raise HTTPException(status_code=404, detail=f"路径 /api/{module} 不是业务模块资源")
     service = require_service(module)
     entry, missing = service.create_entry(payload.values)
     if missing:
@@ -189,7 +198,8 @@ def link_species_to_route(species_id: int, route_id: int = Query(...)) -> Action
 
 
 # ═══════════════════════════════════════════════════════
-# 离线同步 API
+# 离线同步 API（影像续传固定路由见 routers/photo_transfer.py，
+# 已在 main.py 中先于本动态路由注册）
 # ═══════════════════════════════════════════════════════
 
 @router.post("/offline/sync")
